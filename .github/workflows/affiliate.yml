@@ -1,0 +1,92 @@
+name: daily-affiliate
+
+on:
+  schedule:
+    - cron: "0 3 * * *"        # 毎日 12:00 JST(UTC 03:00)。リールの投稿(09:00)とずらしてある
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "投稿せず、投稿文の作成までで止める"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: daily-affiliate
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      skip: ${{ steps.flag.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install requests pyyaml anthropic
+      - name: 商品を選んで、投稿文を作る
+        env:
+          RAKUTEN_APP_ID: ${{ secrets.RAKUTEN_APP_ID }}
+          RAKUTEN_ACCESS_KEY: ${{ secrets.RAKUTEN_ACCESS_KEY }}
+          RAKUTEN_AFFILIATE_ID: ${{ secrets.RAKUTEN_AFFILIATE_ID }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+        run: python -m src.affiliate prepare
+      - id: flag
+        run: echo "skip=$(python -c "import json;print(str(json.load(open('out_aff/post.json'))['skip']).lower())")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: affiliate-out
+          path: out_aff/
+          retention-days: 14
+      - name: 失敗したら Issue を立てる
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "daily-affiliate 失敗 $(date -u +%F)" \
+            --body "今日のアフィリエイト投稿は行われませんでした。実行ログ: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+  publish:
+    needs: prepare
+    if: ${{ needs.prepare.outputs.skip != 'true' && (github.event_name == 'schedule' || inputs.dry_run == false) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # AUTO_PUBLISH_AFFILIATE=true なら承認なしで投稿。それ以外は Environment "approval" の承認後に投稿。
+    environment: ${{ vars.AUTO_PUBLISH_AFFILIATE == 'true' && 'auto-publish' || 'approval' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install requests pyyaml
+      - uses: actions/download-artifact@v4
+        with:
+          name: affiliate-out
+          path: out_aff/
+      - name: Threads に投稿
+        env:
+          THREADS_USER_ID: ${{ secrets.THREADS_USER_ID }}
+          THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+        run: python -m src.affiliate publish
+      - name: 投稿履歴を保存(同じ商品を続けて紹介しないため)
+        run: |
+          git config user.name "reel-bot"
+          git config user.email "reel-bot@users.noreply.github.com"
+          git add data/affiliate_history.json
+          git commit -m "affiliate history $(date -u +%F)" || echo "変更なし"
+          git pull --rebase
+          git push
+      - name: 失敗したら Issue を立てる
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "daily-affiliate 投稿失敗 $(date -u +%F)" \
+            --body "投稿に失敗しました。実行ログ: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

@@ -1,0 +1,90 @@
+name: daily-reel
+
+on:
+  schedule:
+    - cron: "0 0 * * *"        # 毎日 09:00 JST(UTC 00:00)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "投稿せず、動画づくりまでで止める"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: daily-reel
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 依存ソフトのインストール
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-cjk cmake
+          pip install -r requirements.txt
+      - name: 台本の生成・事実確認・動画の作成
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+        run: python -m src.run build
+      - name: 14日より古い動画を整理して、動画を保存(公開URLにするため)
+        run: |
+          ls videos/*.mp4 2>/dev/null | sort | head -n -14 | xargs -r git rm -q
+          git config user.name "reel-bot"
+          git config user.email "reel-bot@users.noreply.github.com"
+          git add videos data
+          git commit -m "daily reel $(date -u +%F)" || echo "変更なし"
+          git push
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reel-out
+          path: out/
+          retention-days: 14
+      - name: 失敗したら Issue を立てる
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "daily-reel 失敗 $(date -u +%F)" \
+            --body "今日の投稿は行われませんでした。実行ログ: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+  publish:
+    needs: build
+    if: ${{ github.event_name == 'schedule' || inputs.dry_run == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # AUTO_PUBLISH=true なら承認なしで投稿。それ以外は Environment "approval" の承認者が許可してから投稿。
+    environment: ${{ vars.AUTO_PUBLISH == 'true' && 'auto-publish' || 'approval' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install requests
+      - uses: actions/download-artifact@v4
+        with:
+          name: reel-out
+          path: out/
+      - name: Instagram に投稿
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python -m src.run publish
+      - name: 失敗したら Issue を立てる
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "daily-reel 投稿失敗 $(date -u +%F)" \
+            --body "動画は作成済みですが、投稿に失敗しました。実行ログ: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

@@ -1,0 +1,7 @@
+{"Items": [
+ {"itemCode": "shop:anatomy-1", "itemName": "【送料無料】解剖学アトラス 第5版 医学生向け 図譜", "itemPrice": 8800, "itemUrl": "https://item.rakuten.co.jp/shop/anatomy-1/", "affiliateUrl": "https://hb.afl.rakuten.co.jp/ichiba/AAA/BBB/?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fshop%2Fanatomy-1%2F", "shopName": "医学書店ほげ", "reviewAverage": "4.6", "reviewCount": 132, "mediumImageUrls": [{"imageUrl": "https://thumbnail.image.rakuten.co.jp/a.jpg"}]},
+ {"itemCode": "shop:supp-1", "itemName": "医学生応援 サプリメント 集中力", "itemPrice": 3000, "affiliateUrl": "https://hb.afl.rakuten.co.jp/x", "shopName": "健康堂", "reviewAverage": "4.8", "reviewCount": 900},
+ {"itemCode": "shop:low-1", "itemName": "解剖学ノート", "itemPrice": 900, "affiliateUrl": "https://hb.afl.rakuten.co.jp/y", "shopName": "文具店", "reviewAverage": "4.5", "reviewCount": 3},
+ {"itemCode": "shop:exp-1", "itemName": "解剖学 全身模型", "itemPrice": 98000, "affiliateUrl": "https://hb.afl.rakuten.co.jp/z", "shopName": "模型店", "reviewAverage": "4.9", "reviewCount": 400},
+ {"itemCode": "shop:noaff-1", "itemName": "聴診器 シンプル", "itemPrice": 4000, "affiliateUrl": "", "shopName": "医療用品", "reviewAverage": "4.4", "reviewCount": 80}
+]}

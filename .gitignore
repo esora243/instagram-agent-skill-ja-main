@@ -1,5 +1,4 @@
-.DS_Store
+out/
+out_sample/
 __pycache__/
 *.pyc
-.venv/
-*.tmp
