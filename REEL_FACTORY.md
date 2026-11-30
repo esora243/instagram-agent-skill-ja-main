@@ -8,7 +8,7 @@
 4. **投稿** ― Instagram Graph API でリール投稿(既定は **承認してから投稿**)
 
 動画は `videos/日付.mp4` に保存され、その公開URL(raw.githubusercontent.com)を Instagram に渡します。
-**そのため、リポジトリは Public にしてください。**
+**そのため、リポジトリは Public にしてください。(既存のスキルのリポジトリに重ねて置く場合は、この説明書は REEL_FACTORY.md という名前です)**
 
 ## セットアップ(初回のみ)
 
@@ -129,3 +129,20 @@ python -m unittest tests.test_affiliate -v     # キーなしで、選別・チ�
 - **頻度**: 1日1回に絞ってあります。増やすとスパムと判断されるおそれがあります。
 - **楽天APIのIP制限**: 楽天側でアクセス元IPを制限する設定にしていると、GitHub Actions(IPが毎回変わる)からは通りません。制限は設けないでください。
 - **キーの扱い**: キーは GitHub の Secrets にだけ置き、チャットやコードに貼らないでください。
+
+---
+
+# この環境で確認できた接続情報(秘密ではない値)
+
+| 項目 | 値 | 確認元 |
+|---|---|---|
+| Instagram アカウント | `happy.medical` | Windsor.ai の接続一覧 |
+| Instagram のアカウントID(`IG_USER_ID` に設定する値) | `17841472702135836` | Windsor.ai の接続一覧 |
+| Threads | **Windsor.ai では未接続**(アカウントが空) | Windsor.ai の接続一覧 |
+
+- アクセストークンは**ここには書きません**。GitHub の Secrets にだけ登録してください。
+- `EAA` で始まるトークンは、Facebook ログイン方式(`graph.facebook.com`)のものです。このシステムの既定の接続先と合っています。
+  Threads API(`graph.threads.net`)は、Threads 用に別に発行したトークンを使うため、`EAA` のトークンはそのままでは使えない可能性が高いです
+  (未確認)。Threads のトークンは、Meta for Developers の Threads API の設定から別に発行してください。
+- トークンの有効期限と権限は、Meta の「アクセストークンデバッガー」(developers.facebook.com/tools/debug/accesstoken)で確認できます。
+  投稿に必要な権限(`instagram_content_publish` など)が付いているか、期限が切れていないかを確認してください。
